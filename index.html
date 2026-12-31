@@ -237,7 +237,7 @@ function hit(t){stat.hit++;log.unshift(''+T[t.type][0]+' №'+t.id);boom(t.pos)}
 const T={bal:['Балістика',7000,'',1],zir:['Циркон',8000,'',1],kin:['Кинджал',9000,'',1],rak:['Ракета',800],sha:['Шахед',180],rea:['Реактивний',400],ban:['Бандероль',500],mig:['МіГ-31К',2000],uav:['Розвідний БпЛА',150],kab:['КАБ',900]};
 let S=60,list=[],plan=null,sel=null,joy=null,msg='',V={k:1,x:0,y:0},active=new Map(),num=0;
 let sayQ=0;const say=t=>{msg=t;if(!sayQ)sayQ=requestAnimationFrame(()=>{sayQ=0;if(menu!='set'&&menu!='feed')panel()})};
-function add(type,pts,extra={}){stat.n++;note('Нова ціль: '+T[type][0]);const t={type,pos:[...pts[0]],route:pts.slice(1),a:0,time:0,id:++num,...extra};if(!window.LAND&&['fp1','lyu','pal','fp7','fp9','fla'].includes(type))t.ua=true;if(!t.mv&&pts.length>(extra.hand?1:2)&&pts.length<16&&type!='mig'){t.route=curve(pts,type).slice(1);t.mv=!nat.includes(type)&&!isBomb(type)}list.push(t);if(cfg.auto){sel=t;free=false}return t}
+function add(type,pts,extra={}){if(type=='art'&&!window.LAND&&!window.ME&&window.nearFront&&!window.nearFront(pts.at(-1))){say('Артилерія б’є лише по лінії фронту та прифронтових містах');return}stat.n++;note('Нова ціль: '+T[type][0]);const t={type,pos:[...pts[0]],route:pts.slice(1),a:0,time:0,id:++num,...extra};if(!window.LAND&&['fp1','lyu','pal','fp7','fp9','fla'].includes(type))t.ua=true;if(!t.mv&&pts.length>(extra.hand?1:2)&&pts.length<16&&type!='mig'){t.route=curve(pts,type).slice(1);t.mv=!nat.includes(type)&&!isBomb(type)}list.push(t);if(cfg.auto){sel=t;free=false}return t}
 function panel(){const p=$('p');$('j').style.display=joy?'block':'none';
  const back='<button data-a="close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg> Назад</button>';
  if(menu=='feed'){p.innerHTML='<b>Стрічка повідомлень</b><div style="max-height:30vh;overflow:auto">'+(feed.join('<br>')||'Поки тихо')+'</div><div class="r">'+back+'</div>';return}
@@ -353,7 +353,9 @@ function alarms(){const now=performance.now();if(S)alReal+=Math.min(1000,now-alL
   const near=fast?[]:[[16,8],[32,12]].flatMap(([r,n])=>Array.from({length:n},(_,i)=>[t.pos[0]+r*Math.cos(i*2*Math.PI/n),t.pos[1]+r*Math.sin(i*2*Math.PI/n)]));
   const ahead=fast?km:Math.min(km,40);for(const p of [...(ahead?path(t,ahead):[t.pos]),...near]){const u=unit(p);if(!u||(window.ME&&!window.meFoe(t,u)))continue;if(t.ua){if(u.nb&&inBY)put(u,2);continue}if(skip(u))continue;
    if(cfg.byR||!fast)put(u,l);else for(const v of U)if(v.ob==u.ob)put(v,l)}}
-   // удержання рахуємо лише для звичайних тривог, щоб ракетна знімалась одразу після дорозвідки
+   
+    {const sh={};for(const t of list)if(!t.ua&&/^(sha|rea|g4|g5)$/.test(t.type)){const o=unit(t.pos)?.ob;if(o)sh[o]=(sh[o]||0)+1}for(const u of U)if(sh[u.ob]>6)put(u,2)}
+    // удержання рахуємо лише для звичайних тривог, щоб ракетна знімалась одразу після дорозвідки
   for(const[u,l]of want){const h={c:clock,r:alReal};heldA.set(u,h);if(l==2)heldR.set(u,h)}
   country=!window.LAND&&cfg.allUA!==false&&alReal-lastMissile<4000;
   if(country)for(const u of U)if(!u.nb)put(u,2);
@@ -397,7 +399,7 @@ for(const d of ads){x.beginPath();x.arc(...d.p,AD[d.k][1],0,7);const sd=AD[d.k][
  const now=performance.now();
  for(const t of list){x.beginPath();x.arc(...t.pos,21*cfg.tsize/V.k,0,7);x.fillStyle=window.SIDE?.[t.type]=='ai'?'#3090ff48':'#ff303038';x.fill();const h=[...(t.h||[]),t.pos];x.lineWidth=2/V.k;for(let b=0,n=h.length;b<3&&n>1;b++){const i0=Math.floor(b*(n-1)/3),i1=Math.floor((b+1)*(n-1)/3);if(i1>i0)line(h.slice(i0,i1+1),`rgba(224,212,212,${.15+b*.25})`)}
   x.save();x.translate(...t.pos);const Z=cfg.tsize/V.k*(t.dive?.8+t.alt:1);x.scale(Z,Z);x.rotate(t.a+Math.PI/2);if(t.type=='mig')x.scale(1.4,1.4);
-  x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=2.5;const q=new Path2D(I[t.type]);x.stroke(q);x.fill(q);
+  x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=2.5;if(!(window.fxDraw&&/^(bal|zir|isk|kn24|ore|toch)$/.test(t.type)&&!t.ua)){const im=window.ART?.[t.type]&&!window.ME_AS[t.type]&&(window.ARTIM??={}),m=im&&(im[t.type]??=Object.assign(new Image(),{src:'data:image/svg+xml,'+encodeURIComponent(window.art(t.type).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '))}));if(m&&m.complete&&m.naturalWidth){x.rotate(-Math.PI/2);if(Math.cos(t.a)<0)x.scale(1,-1);x.drawImage(m,-32,-20,64,40)}else{const q=new Path2D(I[t.type]);x.stroke(q);x.fill(q)}}
   if(t===sel){x.beginPath();x.arc(0,0,25,0,7);x.strokeStyle='#ff6e6e';x.lineWidth=2;x.stroke()}x.restore()}
   const u=1/V.k;
  for(const q of parts){const a=1-q.t/q.d;x.beginPath();x.arc(q.x,q.y,(q.smoke?5+q.t*9:1.8)*u,0,7);x.fillStyle=q.smoke?`rgba(55,50,48,${a*.55})`:`rgba(255,${80+160*a|0},20,${a})`;x.fill()}
@@ -2012,7 +2014,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!
 <script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
 // ——— дуель: нападник проти захисника. Господар кімнати рахує гру ———
-(()=>{const box=document.createElement('div');box.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;pointer-events:none;display:flex;gap:5px;flex-wrap:wrap;font:13px system-ui;color:#fff';box.id='duo';document.body.append(box);document.head.insertAdjacentHTML('beforeend','<style>#tabs{padding-left:76px!important}body.front #duo:not(.o){display:none!important}@media (max-height:500px){#z{grid-template-columns:38px 38px}#qb{right:100px!important}#wo{left:160px!important;top:120px!important;bottom:auto!important}#wb{left:42%!important;zoom:.78}#wt{right:45%!important}#wf .rail{zoom:.8}}</style>');document.head.insertAdjacentHTML('beforeend','<style>.tabs{padding-left:80px!important}</style>');
+(()=>{const box=document.createElement('div');box.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;pointer-events:none;display:flex;gap:5px;flex-wrap:wrap;font:13px system-ui;color:#fff';box.id='duo';document.body.append(box);document.head.insertAdjacentHTML('beforeend','<style>#tabs{padding-left:76px!important}#duo:not(.o){display:none!important}@media (max-height:500px){#z{grid-template-columns:38px 38px}#qb{right:100px!important}#wo{left:160px!important;top:120px!important;bottom:auto!important}#wb{left:42%!important;zoom:.78}#wt{right:45%!important}#wf .rail{zoom:.8}}</style>');document.head.insertAdjacentHTML('beforeend','<style>.tabs{padding-left:80px!important}</style>');
 const el=(tag,t,f)=>{const b=document.createElement(tag);b.textContent=t;b.style.cssText='pointer-events:auto;background:#141216e6;color:#fff;border:1px solid #fff3;border-radius:10px;padding:8px';if(f)b.onclick=f;box.append(b);return b};
 const PRICE={sha:30,rea:70,uav:40,ban:60,kab:100,rak:150,mig:200,bal:250,zir:400,kin:400},RKM=160,RADAR=200,ADP={};
 let peer,conn,role,join_,code,sides={host:null,guest:null},on=false,money={a:500,d:600},lvl={a:1,d:1},radars=[],ev=[],known=new Set(),timer,tool_=null,msg_='',url,prep=0,left=0,over='',hits0=0,down0=0,marks=[],intel=[],moving=null,seen={down:0,hit:0},net=0,open_=false;
@@ -2200,7 +2202,7 @@ const pu=under;under=()=>{pu();if(!window.ME&&!window.LAND)tree()}}
 {const path=g=>{const p=new Path2D(),walk=a=>{if(typeof a[0][0]=='number'){a.forEach((q,i)=>p[i?'lineTo':'moveTo'](...P(q[0],q[1])));p.closePath()}else a.forEach(walk)};
  for(const f of g.features||[g])if(/Polygon/.test((f.geometry||f).type))walk((f.geometry||f).coordinates);return p};
 const get=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
-let front=null,fdate='',o1=null,o2=null;
+let front=null,fdate='',o1=null,o2=null;{const g=document.createElement('canvas').getContext('2d');window.nearFront=p=>{g.lineWidth=64;return g.isPointInStroke(front||APPROX,p[0],p[1])}}
 const APPROX=path({type:'Polygon',coordinates:[[[31.6,46.55],[32.4,46.55],[32.9,46.7],[33.4,46.8],[34.3,47.45],[35.1,47.55],[35.7,47.65],[36.3,47.75],[36.7,48.05],[37.2,48.35],[37.6,48.5],[37.9,48.6],[38.1,48.95],[37.95,49.3],[37.9,49.7],[38.1,50.05],[39.2,49.9],[40.15,49.25],[39.7,48.8],[39.85,47.85],[38.25,47.1],[37.5,47.05],[36.8,46.75],[35.8,46.6],[35,46.1],[35.4,45.4],[36.6,45.45],[36.4,45.05],[35,44.8],[33.9,44.4],[33.4,44.6],[32.5,45.35],[33.6,45.95],[32.6,46.1],[31.8,46.3]]]});
 const note_=()=>{const e=document.getElementById('wm');if(e)e.textContent=`Симуляція · Фронт: ${front?'DeepState '+fdate:'приблизний'} · Межі: ${o1?'OCHA (HDX)':'КАТОТТГ'}`};
 (async()=>{for(let i=0;i<8&&!front;i++){const d=new Date(Date.now()-i*864e5).toISOString().slice(0,10);try{front=path(await get(`https://raw.githubusercontent.com/cyterat/deepstate-map-data/main/data/deepstatemap_data_${d.replace(/-/g,'')}.geojson`));fdate=d.split('-').reverse().join('.')}catch(e){try{front=path(await get(`https://cdn.jsdelivr.net/gh/cyterat/deepstate-map-data@main/data/deepstatemap_data_${d.replace(/-/g,'')}.geojson`));fdate=d.split('-').reverse().join('.')}catch(e2){}}}note_()})();note_();
@@ -2528,7 +2530,7 @@ vb.onclick=e=>{const k=e.target.dataset.mv;if(k)view(...VIEWS[k])};
 const ft=fit;fit=()=>window.ME?view(...VIEWS['Театр війни']):ft();$('zf').onclick=()=>fit();
 
 // ——— малюнки зброї для меню (вигляд збоку) ———
-const ART={};{const P=(d,f)=>`<path fill="${f}" d="${d}"/>`,
+const ART=window.ART={};{const P=(d,f)=>`<path fill="${f}" d="${d}"/>`,
  missile=(body,nose,len=52)=>{const a=32-len/2,z=32+len/2;return P(`M${a+2} 16L${a-1} 8L${a+9} 16ZM${a+2} 24L${a-1} 32L${a+9} 24Z`,'#8d98a8')+P(`M${a} 16H${z-10}V24H${a}Z`,body)+P(`M${z-10} 16Q${z-2} 16 ${z} 20Q${z-2} 24 ${z-10} 24Z`,nose)},
  cruise=(body,nose)=>missile(body,nose,48)+P('M28 23L20 35H27L38 23Z','#aab4c2')+P('M27 24H38V27H27Z','#59616d'),
  delta=(body,dark)=>P('M6 24L22 8L36 19L56 17Q63 20 56 23L36 22L22 34Z',body)+P('M6 24L8 12L14 21ZM6 24L8 36L14 27Z',dark)+P('M3 17H5V31H3Z','#222'),
@@ -2542,7 +2544,7 @@ const ART={};{const P=(d,f)=>`<path fill="${f}" d="${d}"/>`,
   il_harop:delta('#c9d1db','#6f7a88')+'<circle cx="52" cy="20" r="2.5" fill="#222"/>',il_ramp:missile('#dfe4ea','#2f6fd6',46),il_bs:missile('#cfd5dd','#1f4fa8',60),il_lora:missile('#b7c4a8','#33402c',48),
   us_ddg:P('M2 26H62L54 35H10Z','#8b97a5')+P('M16 26V19H28V11H34V19H42V15H46V26Z','#b7c0ca')+'<path stroke="#dfe5ec" stroke-width="1.5" d="M31 11V3M27 6H35M50 26V22H60"/>'+P('M4 32H58L54 35H10Z','#a33b32'),
   us_cvn:P('M1 21H63V25L55 35H10Z','#8b97a5')+P('M38 21V11H44V6H47V11H50V21Z','#b7c0ca')+P('M6 19L18 18L22 16L23 19L28 20Z','#dfe5ec')+P('M9 32H57L55 35H10Z','#a33b32')})}
-const art=k=>`<svg viewBox="0 0 64 40" width="52" height="32" stroke="#000" stroke-width=".8" style="fill:initial">${ART[k]||''}</svg>`;
+const art=window.art=k=>`<svg viewBox="0 0 64 40" width="52" height="32" stroke="#000" stroke-width=".8" style="fill:initial">${ART[k]||''}</svg>`;
 // ——— меню пуску та ППО ———
 let side='ir',tg='🎲 Різні цілі',cnt=5;
 const flag={ir:'Іран',us:'США',il:'Ізраїль'};
@@ -3032,7 +3034,7 @@ requestAnimationFrame(snow);
 const mb=document.getElementById('mb'),md=document.getElementById('md');
 mb.onclick=()=>md.classList.toggle('open');
 md.addEventListener('click',()=>setTimeout(()=>md.classList.remove('open'),50));
-const gather=()=>{const found=[...document.querySelectorAll('#tgb,#opb,#opb_f16,#nk,#satBtn,#meSum,#hdBtn,#hubBtn,#wo,#kl,#duo>button,#qb>button')];
+const gather=()=>{const found=[...document.querySelectorAll('#tgb,#opb,#opb_f16,#nk,#satBtn,#meSum,#hdBtn,#hubBtn,#wo,#kl,#qb>button')];
  for(const e of document.querySelectorAll('button'))if(/^(Прорив кордону|Рівень \d)/.test(e.textContent.trim()))found.push(e);
  for(const e of found)if(e.parentElement!==md&&e.parentElement.id!=='bm')md.append(e);
  // кнопка меню лише на карті, не на інтро
@@ -3567,10 +3569,9 @@ const tel=(x,a,b,age,big)=>{const up=Math.min(1,age/1.4),n=big?8:4,L=big?46:28;x
  x.fillStyle='#4f5d36';x.fillRect(-L/2,0,L,7);x.fillRect(L/2-9,-6,9,7);x.fillStyle='#0b0b0b';for(let i=0;i<n;i++){x.beginPath();x.arc(-L/2+4+i*(L-8)/(n-1),9,3,0,7);x.fill()}
  x.translate(-L/2+4,0);x.rotate(-1.57*up);x.fillStyle=big?'#2b3320':'#65743f';x.fillRect(0,-4,L*.85,big?8:5);x.restore();
  if(age>1.4)for(let i=0;i<9;i++){const q=(age*1.3+i/9)%1;x.fillStyle=`rgba(190,190,190,${(1-q)*.5*Math.max(0,1-(age-1.4)/2)})`;x.beginPath();x.arc(a+(i-4)*7*q,b+8,4+12*q,0,7);x.fill()}};
-const rocket=(x,a,b,ang,big,ms)=>{x.save();x.translate(a,b);x.rotate(ang);if(big){x.scale(1.7,1.7);x.shadowColor='#ff1f1f';x.shadowBlur=18}
+const rocket=(x,a,b,ang,big,ms,k)=>{x.save();x.translate(a,b);x.rotate(ang);if(big){x.scale(1.7,1.7);x.shadowColor='#ff1f1f';x.shadowBlur=18}
  const f=18+Math.sin(ms/40)*5;x.fillStyle='#ff7a1a';x.beginPath();x.moveTo(-14,-3);x.lineTo(-14-f,0);x.lineTo(-14,3);x.fill();x.fillStyle='#fff3b0';x.fillRect(-14-f/3,-1.5,f/3,3);
- x.fillStyle=big?'#1d1f24':'#e8ecf2';x.fillRect(-14,-3.5,24,7);x.beginPath();x.moveTo(10,-3.5);x.quadraticCurveTo(18,-2,20,0);x.quadraticCurveTo(18,2,10,3.5);x.fillStyle=big?'#d11f1f':'#c9443a';x.fill();
- x.beginPath();x.moveTo(-14,-3);x.lineTo(-18,-8);x.lineTo(-8,-3);x.moveTo(-14,3);x.lineTo(-18,8);x.lineTo(-8,3);x.fill();if(big){x.fillRect(-6,-3.5,2,7);x.fillRect(3,-3.5,2,7)}x.restore()};
+ x.rotate(Math.PI/2);const q=new Path2D(I[k]);x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=2.5;x.stroke(q);x.fill(q);x.restore()};
 window.fxDraw=(x,scr,ms)=>{const AL=window.ALL||list,live=new Set(AL);
  for(const t of AL){if(!BAL.test(t.type)||t.ua)continue;let m=M.get(t);const end=t.route.at(-1)||t.pos;
   if(!m){m={a:[...t.pos],b:[...end],born:ms,p:0,h:[]};M.set(t,m)}m.b=[...end];
@@ -3581,8 +3582,8 @@ window.fxDraw=(x,scr,ms)=>{const AL=window.ALL||list,live=new Set(AL);
   const last=m.h.at(-1);if(!last||dist(last[1],t.pos)>3){m.h.push([m.p,[...t.pos]]);if(m.h.length>60)m.h.shift()}
   x.save();x.strokeStyle=big?'#ff3b3bcc':'#ffffff88';x.lineWidth=big?5:2.5;x.lineCap='round';x.beginPath();m.h.forEach((q,i)=>x[i?'lineTo':'moveTo'](...at(...q)));x.lineTo(a,b);x.stroke();
   x.restore();
-  rocket(x,a,b,Math.atan2(d2-b,c2-a),big,ms);
-  if(big&&m.p>.72)for(let i=0;i<5;i++){const s=(m.p-.72)/.28,o=(i-2)*16*Math.sin(Math.PI*s);rocket(x,a+o,b-Math.abs(o)*.4,Math.atan2(d2-b,c2-a),false,ms+i*50)}
+  rocket(x,a,b,Math.atan2(d2-b,c2-a),big,ms,t.type);
+  if(big&&m.p>.72)for(let i=0;i<5;i++){const s=(m.p-.72)/.28,o=(i-2)*16*Math.sin(Math.PI*s);rocket(x,a+o,b-Math.abs(o)*.4,Math.atan2(d2-b,c2-a),false,ms+i*50,t.type)}
   if(m.p>.25&&m.p<.75){x.fillStyle='#bfe3ff';x.font='bold 11px system-ui';x.fillText('стратосфера',a+14,b-12)}}
  for(const[t,m]of M)if(!live.has(t)){M.delete(t);boom.push({p:[...t.pos],t:ms,big:t.type=='ore',hit:m.p>.85})}
  for(const p of window.planes||[]){let q=trail.get(p);if(!q){q={h:[],done:p.done};trail.set(p,q)}const l=q.h.at(-1);if(!l||dist(l,p.pos)>4){q.h.push([...p.pos]);if(q.h.length>30)q.h.shift()}
